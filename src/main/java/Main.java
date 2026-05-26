@@ -1,5 +1,7 @@
+import java.awt.*;
 import java.io.IOException;
 import java.util.Random;
+import java.util.List;
 
 public class Main {
     public static void main(String[] args) throws IOException {
@@ -15,8 +17,21 @@ public class Main {
             world.save("saves/world1.bin");
         }
 
-        int num_men = 5;
+
+
         Random rand = new Random();
+
+            int num_trees = 1000;
+            EntityType treeType = EntityType.TREE;
+            List<Point> grassTiles = world.getGrasslandTilesForEntity(treeType);
+            for (int i = 0; i < num_trees; i++) {
+                int randomIndex = rand.nextInt(grassTiles.size());
+                Point randTile = grassTiles.get(randomIndex);
+                world.placeStaticEntity(treeType, randTile.x, randTile.y);
+            }
+
+        int num_men = 5;
+
 
 
         // place a stickman - 2 tiles wide, 5 tiles tall, anchored at bottom-left

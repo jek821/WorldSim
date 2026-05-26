@@ -6,6 +6,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.awt.Point;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -24,6 +25,8 @@ public class World {
     private final List<StaticGameEntity> staticEntities = new ArrayList<>();
     private final List<DynamicGameEntity> dynamicEntities = new ArrayList<>();
 
+    private final List<Point> grassLandTiles = new ArrayList<>();
+
     // -------------------------------------------------------------------------
     // Private constructor
     // -------------------------------------------------------------------------
@@ -32,6 +35,19 @@ public class World {
         this.height = height;
         this.seed = seed;
         this.heights = heights;
+
+        for (int x = 0; x < width; x++){
+            for(int y = 0; y < height; y++){
+                MapGenerator.TileType tile = MapGenerator.Tile.typeFromHeight(heights[x][y]);
+                switch (tile){
+                    case MapGenerator.TileType.LAND:
+                        grassLandTiles.add(new Point(x, y));
+                        break;
+
+                }
+
+            }
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -80,15 +96,15 @@ public class World {
 
             int staticEntityCount = in.readInt();
             for (int i = 0; i < staticEntityCount; i++) {
-                String path = in.readUTF();
+                EntityType entityType = EntityType.valueOf(in.readUTF());
                 int tileX = in.readInt();
                 int tileY = in.readInt();
                 int widthTiles = in.readInt();
                 int heightTiles = in.readInt();
                 try {
-                    world.placeStaticEntity(path, tileX, tileY, widthTiles, heightTiles);
+                    world.placeStaticEntity(entityType, tileX, tileY, widthTiles, heightTiles);
                 } catch (IOException e) {
-                    System.err.println("Warning: could not reload static entity '" + path + "': " + e.getMessage());
+                    System.err.println("Warning: could not reload static entity '" + entityType + "': " + e.getMessage());
                 }
             }
 
@@ -120,7 +136,7 @@ public class World {
 
             out.writeInt(staticEntities.size());
             for (StaticGameEntity entity : staticEntities) {
-                out.writeUTF(entity.getEntityType().imagePath);
+                out.writeUTF(entity.getEntityType().name());
                 out.writeInt((int) entity.getTileX());
                 out.writeInt((int) entity.getTileY());
                 out.writeInt(entity.getWidth());
@@ -134,13 +150,14 @@ public class World {
     // -------------------------------------------------------------------------
     // API - place a static entity at a tile coordinate (bottom-left anchor)
     // -------------------------------------------------------------------------
-    public void placeStaticEntity(String imagePath, int tileX, int tileY, int widthTiles, int heightTiles) throws IOException {
-//        validateEntityBounds(tileX, tileY, widthTiles, heightTiles, "Static entity");
-//
-//        BufferedImage image = loadImage(imagePath);
-//        id_counter++;
-//        staticEntities.add(new StaticGameEntity(entityType, tileX, tileY, widthTiles, heightTiles, id_counter));
-//        System.out.println("Placed static entity '" + imagePath + "' at tile (" + tileX + ", " + tileY + ")");
+    public void placeStaticEntity(EntityType entityType, int tileX, int tileY, int widthTiles, int heightTiles) throws IOException {
+        validateEntityBounds(tileX, tileY, widthTiles, heightTiles, "Static entity");
+        id_counter++;
+        staticEntities.add(new StaticGameEntity(entityType, tileX, tileY, widthTiles, heightTiles, id_counter));
+    }
+
+    public void placeStaticEntity(EntityType entityType, int tileX, int tileY) throws IOException {
+        placeStaticEntity(entityType, tileX, tileY, entityType.widthTiles, entityType.heightTiles);
     }
 
     public void createUnit(EntityType unitType, double tileX, double tileY, int widthTiles, int heightTiles, int health, double speed) throws IOException {
@@ -153,8 +170,52 @@ public class World {
 
 
 
+    public boolean isEntityInBounds(double tileX, double tileY, int widthTiles, int heightTiles) {
+        return tileX >= 0 &&
+                tileX + widthTiles <= width &&
+                tileY - heightTiles + 1 >= 0 &&
+                tileY < height;
+    }
+
+    public boolean isEntityOnTileType(double tileX, double tileY, int widthTiles, int heightTiles, MapGenerator.TileType tileType) {
+        if (!isEntityInBounds(tileX, tileY, widthTiles, heightTiles)) {
+            return false;
+        }
+
+        int left = (int) tileX;
+        int right = left + widthTiles;
+        int top = (int) tileY - heightTiles + 1;
+        int bottom = (int) tileY;
+
+        for (int x = left; x < right; x++) {
+            for (int y = top; y <= bottom; y++) {
+                if (getTileType(x, y) != tileType) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    public List<Point> getGrasslandTilesForEntity(int widthTiles, int heightTiles) {
+        List<Point> validTiles = new ArrayList<>();
+
+        for (Point tile : grassLandTiles) {
+            if (isEntityOnTileType(tile.x, tile.y, widthTiles, heightTiles, MapGenerator.TileType.LAND)) {
+                validTiles.add(tile);
+            }
+        }
+
+        return validTiles;
+    }
+
+    public List<Point> getGrasslandTilesForEntity(EntityType entityType) {
+        return getGrasslandTilesForEntity(entityType.widthTiles, entityType.heightTiles);
+    }
+
     public void validateEntityBounds(double tileX, double tileY, int widthTiles, int heightTiles, String entityType) {
-        if (tileX < 0 || tileX + widthTiles > width || tileY - heightTiles < 0 || tileY >= height) {
+        if (!isEntityInBounds(tileX, tileY, widthTiles, heightTiles)) {
             throw new IllegalArgumentException(
                     entityType + " at (" + tileX + ", " + tileY + ") with size " + widthTiles + "x" + heightTiles + " is out of bounds.");
         }
@@ -184,8 +245,9 @@ public class World {
     }
 
 
-
-
+    public List<Point> getGrasslandTiles() {
+        return grassLandTiles;
+    }
 
 
 

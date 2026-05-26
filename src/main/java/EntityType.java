@@ -4,21 +4,22 @@ import java.io.File;
 import java.io.IOException;
 
 public enum EntityType {
-    BASIC("assets/stickman.png", 1, 2, 10, 1.0);
+    BASIC("assets/stickman.png", 1, 2),
+    TREE("assets/tree.png", 2, 4);
+
+
 
     public final String imagePath;
     public final int widthTiles;
     public final int heightTiles;
-    public final int health;
-    public final double speed;
     private BufferedImage cachedImage;
 
-    EntityType(String imagePath, int widthTiles, int heightTiles, int health, double speed) {
+
+
+    EntityType(String imagePath, int widthTiles, int heightTiles) {
         this.imagePath = imagePath;
         this.widthTiles = widthTiles;
         this.heightTiles = heightTiles;
-        this.health = health;
-        this.speed = speed;
     }
 
     public BufferedImage LoadImage() throws IOException {
@@ -28,6 +29,9 @@ public enum EntityType {
         }
         return cachedImage;
     }
+
+
+
 }
 
 
